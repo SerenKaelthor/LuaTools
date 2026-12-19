@@ -64,3 +64,36 @@ MIT. See [LICENSE](LICENSE).
 
 <img width="100%" alt="928c14bad5bbc258894b050af1e17ba8" src="https://github.com/user-attachments/assets/90ed4a2b-6fec-4afa-a56d-4983ea190ddb" />
 
+
+
+## Graceful Shutdown
+
+LuaTools supports clean shutdown — critical for rolling deploys.
+
+### What happens on SIGTERM
+1. Stop accepting new connections (Tomcat connector paused)
+2. Finish in-flight requests (max 60s)
+3. Close connection pool (return active connections)
+4. Flush logs
+5. Close Spring context
+
+### Custom shutdown hook
+```java
+@Component
+public class CleanupShutdown implements DisposableBean {
+    @Override
+    public void destroy() throws Exception {
+        // Close Kafka consumer, flush MQ, etc.
+        externalService.shutdownGracefully();
+    }
+}
+```
+
+### Verify
+Send SIGTERM to a running instance — you should see:
+```
+INFO  [ShutdownHook] Shutting down LuaTools...
+INFO  [TaskExecutor] Waiting for 12 active tasks to complete...
+INFO  [DataSource] Closed connection pool.
+INFO  [Main] LuaTools stopped cleanly in 8 seconds.
+```
