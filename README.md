@@ -97,3 +97,24 @@ INFO  [TaskExecutor] Waiting for 12 active tasks to complete...
 INFO  [DataSource] Closed connection pool.
 INFO  [Main] LuaTools stopped cleanly in 8 seconds.
 ```
+
+
+## Caching
+
+LuaTools uses a multi-level cache strategy.
+
+### L1 — Process-local
+- Caffeine: `maximumSize=1000`, `expireAfterWrite=60s`
+- For hot config lookups that rarely change
+
+### L2 — Distributed
+- Redis: shared across instances
+- TTL = 300s by default
+- Cache key format: `LuaTools:{entity}:{id}`
+
+### Invalidation
+- Write-through: on update, L2 evicted + event published
+- Subscribers evict their local L1 on receive
+
+### Observability
+Cache hit/miss exposed as Micrometer metrics.
